@@ -1,16 +1,67 @@
-<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Login - SendMoney</title><style>body{margin:0;font-family:Arial;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh}.card{background:#fff;border-radius:16px;padding:20px;width:90%;max-width:400px}button{padding:12px;border:0;border-radius:12px;background:#0b5cff;color:#fff;font-weight:800;width:100%;margin-top:10px;cursor:pointer}input{padding:12px;border:1px solid #ddd;border-radius:12px;width:100%;margin-top:8px;box-sizing:border-box}label{font-weight:700;font-size:13px}.pw{position:relative}.eye{position:absolute;right:8px;top:14px;width:auto;padding:4px 8px;background:#eee;color:#000}</style></head><body><div class="card"><h2>Admin Login</h2>
-<label>Phone Admin</label><input id="phone" type="tel" placeholder="">
-<label>Password Admin</label><div class="pw"><input id="pass" type="password" maxlength="4" placeholder=""><button type="button" class="eye" onclick="togglePw('pass',this)">👁️</button></div>
-<label>Code 2FA</label><div class="pw"><input id="code" type="password" placeholder=""><button type="button" class="eye" onclick="togglePw('code',this)">👁️</button></div>
-<button onclick="adminLogin()">Injira</button></div><script>
-function togglePw(id,btn){const e=document.getElementById(id);e.type=e.type==='password'?'text':'password';}
+<!DOCTYPE html>
+<html lang="rn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Login - SendMoney</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f2f2f2;display:flex;justify-content:center}
+.wrap{width:100%;max-width:420px;background:#fff;min-height:100vh;padding:25px}
+h1{text-align:center}
+input{width:100%;padding:13px;margin:6px 0 12px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+label{font-weight:bold;font-size:14px}
+.btn{width:100%;padding:14px;border:none;border-radius:10px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:8px}
+.btn-blue{background:#2563eb;color:#fff}
+.pass-wrap{position:relative}
+.pass-wrap input{padding-right:45px}
+.eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:18px}
+.support{background:#eef2ff;padding:10px;border-radius:10px;text-align:center;margin:10px 0;font-size:14px}
+.support a{color:#1a0dab;text-decoration:none;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Admin Login</h1>
+<div class="support">📞 Support: <a href="tel:+25767899429">+257 67899429</a></div>
+
+<form autocomplete="off" onsubmit="return false;">
+<label>Phone</label>
+<input type="tel" id="adminPhone" name="admin-phone-random-xyz" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" inputmode="numeric">
+
+<label>Password</label>
+<div class="pass-wrap">
+<input type="password" id="adminPass" name="admin-pass-random-xyz" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+<span class="eye" onclick="togglePass('adminPass')">👁️</span>
+</div>
+
+<label>Code 2FA</label>
+<input type="text" id="admin2FA" name="admin-2fa-random-xyz" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" inputmode="numeric">
+</form>
+
+<button class="btn btn-blue" onclick="adminLogin()">Injira</button>
+<p style="text-align:center;font-size:13px;color:#666">SendMoney Admin gusa</p>
+</div>
+<script>
+function togglePass(id){ const e=document.getElementById(id); e.type=e.type==='password'?'text':'password'; }
 async function adminLogin(){
-  const phone=document.getElementById('phone').value.trim();
-  const password=document.getElementById('pass').value.trim();
-  const code2fa=document.getElementById('code').value.trim();
-  if(!phone) return alert('Andika Phone Admin!');
-  const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,password,code2fa})});
-  const d=await r.json(); alert(d.message);
-  if(d.success){localStorage.setItem('me',JSON.stringify(d.user)); location.href='admin.html';}
+  const phone=document.getElementById('adminPhone').value.trim();
+  const password=document.getElementById('adminPass').value;
+  const code=document.getElementById('admin2FA').value.trim();
+  if(!phone||!password||!code){ alert('Uzuza vyose!'); return; }
+  try{
+    const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone, password, code})});
+    const d=await r.json();
+    if(d.ok||d.success){
+      localStorage.setItem('adminLogged','yes');
+      location.href='admin.html';
+    } else {
+      alert(d.message||'Phone, Password canke Code si yo!');
+    }
+  }catch(e){
+    alert('Habaye ikosa - gerageza na kandi');
+  }
 }
-</script></body></html>
+</script>
+</body>
+</html>
