@@ -24,7 +24,11 @@ app.post('/api/admin/login', (req,res)=>{
   const adminPhone = process.env.ADMIN_PHONE || process.env.ADMIN_PHONE_NUMBER || '';
   const adminPass = process.env.ADMIN_PASSWORD || '';
   const admin2FA = process.env.ADMIN_2FA_CODE || process.env.ADMIN_2FA || '';
-  if(String(phone)===String(adminPhone) && String(password)===String(adminPass) && String(code)===String(admin2FA)){
+  const clean = (s)=> String(s||'').replace(/\D/g,'').slice(-9);
+  const phoneOk = !adminPhone || clean(phone) === clean(adminPhone) || String(phone)===String(adminPhone);
+  const passOk = String(password)===String(adminPass);
+  const codeOk = String(code).trim()===String(admin2FA).trim();
+  if(phoneOk && passOk && codeOk){
     return res.json({ok:true, success:true, message:'Kaze Admin!'});
   }
   return res.json({message:'Phone, Password canke Code si yo!'});
