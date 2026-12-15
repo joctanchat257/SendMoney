@@ -23,15 +23,15 @@ label{font-weight:bold;font-size:14px}
 <h1>Admin Login</h1>
 <form autocomplete="off" onsubmit="return false;">
 <label>Phone</label>
-<input type="tel" id="adminPhone" name="admin-phone-random-xyz" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" inputmode="numeric">
+<input type="tel" id="adminPhone" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" inputmode="numeric">
 <label>Password</label>
 <div class="pass-wrap">
-<input type="password" id="adminPass" name="admin-pass-random-xyz" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+<input type="password" id="adminPass" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
 <span class="eye" onclick="togglePass('adminPass')">👁️</span>
 </div>
 <label>Code 2FA</label>
 <div class="pass-wrap">
-<input type="password" id="admin2FA" name="admin-2fa-random-xyz" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" inputmode="numeric">
+<input type="password" id="admin2FA" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" inputmode="numeric">
 <span class="eye" onclick="togglePass('admin2FA')">👁️</span>
 </div>
 </form>
