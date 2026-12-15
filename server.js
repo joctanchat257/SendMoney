@@ -1,10 +1,10 @@
-const 【entity-express¦canonical_name=express】 = require('【entity-express¦canonical_name=express】');
+const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const app = 【entity-express¦canonical_name=express】();
+const app = express();
 app.use(cors());
-app.use(【entity-express¦canonical_name=express】.json());
-app.use(【entity-express¦canonical_name=express】.static(path.join(__dirname)));
+app.use(express.json());
+app.use(express.static(path.join(__dirname)));
 
 function safeNum(v){ const n = Number(v); return isNaN(n)?0:n; }
 
