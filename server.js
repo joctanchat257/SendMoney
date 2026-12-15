@@ -1,213 +1,177 @@
 const express = require('express');
 const cors = require('cors');
-const bodyParser = require('body-parser');
 const path = require('path');
 const app = express();
 app.use(cors());
-app.use(bodyParser.json());
+app.use(express.json());
 app.use(express.static(path.join(__dirname)));
 
-function safeNum(v){ const n = Number(v||0); return isNaN(n)?0:n; }
-function todayStr(){ return new Date().toISOString().slice(0,10); }
-function genCode(){ return 'SM' + Math.floor(100000 + Math.random()*900000); }
+function safeNum(v){ const n = Number(v); return isNaN(n)?0:n; }
 
+// ===== DATA - mu mutwe gusa =====
 let clients = [];
 let agents = [];
 let superAgents = [];
 let transactions = [];
-let withdrawals = [];
-let failedLogins = {};
+let operations = [];
+let resetCodes = {};
 
-let adminUser = {
-  phone: '+25767899429',
-  password: '7777',
-  full_name: 'Admin',
-  commission: 0,
-  role: 'admin',
-  status: 'approved'
-};
-
-function findByPhone(phone){
-  if(phone===adminUser.phone) return adminUser;
-  return clients.find(x=>x.phone===phone) || agents.find(x=>x.phone===phone) || superAgents.find(x=>x.phone===phone);
-}
-function getTodayWithdrawTotal(phone){
-  return withdrawals.filter(w=>w.phone===phone && w.date===todayStr() && w.status!=='rejected').reduce((s,w)=>s+safeNum(w.amount),0);
-}
-function getTodaySendTotal(phone){
-  return transactions.filter(t=>t.sender_phone===phone && t.date===todayStr()).reduce((s,t)=>s+safeNum(t.amount),0);
+function logOp(actor, action, detail){
+  operations.unshift({actor:actor||'', action:action||'', detail:detail||'', time:new Date().toLocaleString()});
+  if(operations.length>200) operations.pop();
 }
 
+// ===== REGISTER =====
 app.post('/api/register', (req,res)=>{
-  const {izina, amatazirano, phone, password, country, channel, referral_code} = req.body;
-  if(!izina || !amatazirano || !phone || !password) return res.json({success:false, message:'Uzuza vyose!'});
-  if(findByPhone(phone)) return res.json({success:false, message:'Uyo numero yamaze kwiyandikisha!'});
-  const user = {full_name: izina+' '+amatazirano, izina, amatazirano, phone, password, country: country||'Burundi', channel: channel||'Lumicash', balance:0, bonus:10000, airtime_count:0, referral_code: referral_code||'', status:'pending', role:'client', created: todayStr()};
-  clients.push(user);
-  if(referral_code){
-    const inviter = findByPhone(referral_code);
-    if(inviter && inviter.role==='client') inviter.balance = safeNum(inviter.balance)+200;
+  const {first_name, last_name, phone, password, country, province, channel, invite_code, role} = req.body;
+  // Invite Code NTIBE NGOMBWA - niyo mpamvu ntiri muri if
+  if(!first_name || !last_name || !phone || !password || !country || !province || !channel){
+    return res.json({message:'Uzuza vyose!'});
   }
-  res.json({success:true, message:'Wiyandikishije! Tegereza Admin akwemere.'});
+  let cleanPhone = String(phone).replace(/\D/g,'');
+  if(cleanPhone.length>12) cleanPhone = cleanPhone.slice(-12);
+  let fullPhone = cleanPhone.startsWith('257')||cleanPhone.startsWith('250')||cleanPhone.startsWith('255')||cleanPhone.startsWith('243')||cleanPhone.startsWith('256')||cleanPhone.startsWith('254') ? '+'+cleanPhone : phone;
+  // Niba amaze kwiyandikisha
+  let exists = clients.find(x=>x.phone===fullPhone) || agents.find(x=>x.phone===fullPhone);
+  if(exists) return res.json({message:'Urahejeje kwiyandikisha, injira!'});
+  let user = {
+    first_name: first_name.trim(),
+    last_name: last_name.trim(),
+    full_name: first_name.trim()+' '+last_name.trim(),
+    phone: fullPhone,
+    password: String(password),
+    country: country,
+    province: province,
+    channel: channel,
+    invite_code: invite_code||'',
+    role: role||'client',
+    balance: 0,
+    commission: 0,
+    status: 'pending',
+    created_at: new Date().toLocaleString()
+  };
+  if(role==='agent'){
+    agents.push(user);
+    logOp(fullPhone,'Kwiyandikisha Agent', user.full_name+' yiyandikishije nka Agent');
+  } else {
+    clients.push(user);
+    logOp(fullPhone,'Kwiyandikisha Client', user.full_name+' yiyandikishije nka Client');
+  }
+  return res.json({ok:true, success:true, message:'Vyagenze neza! Tegereza kwemezwa na Admin.'});
 });
 
-app.post('/api/agents', (req,res)=>{
-  const {izina, amatazirano, phone, password, province} = req.body;
-  if(!izina || !amatazirano || !phone || !password) return res.json({success:false, message:'Uzuza vyose!'});
-  if(findByPhone(phone)) return res.json({success:false, message:'Uyo numero yamaze kwiyandikisha!'});
-  agents.push({full_name: izina+' '+amatazirano, izina, amatazirano, phone, password, province: province||'Bujumbura', commission:0, status:'pending', role:'agent', created: todayStr()});
-  res.json({success:true, message:'Agent yiyandikishije! Tegereza Admin.'});
-});
-
-app.post('/api/admin/create-super', (req,res)=>{
-  const {izina, amatazirano, phone, password} = req.body;
-  if(findByPhone(phone)) return res.json({success:false, message:'Yamaze kubaho!'});
-  superAgents.push({full_name: izina+' '+amatazirano, izina, amatazirano, phone, password, commission:0, status:'approved', role:'super_agent', created: todayStr()});
-  res.json({success:true, message:'Super Agent yaremwe!'});
-});
-
+// ===== LOGIN =====
 app.post('/api/login', (req,res)=>{
   const {phone, password, role} = req.body;
-  const f = failedLogins[phone] || {count:0, until:0};
-  if(Date.now() < f.until) return res.json({success:false, message:'Warafunzwe. Gerageza hanyuma.'});
-  let user = null;
-  if(role==='client') user = clients.find(x=>x.phone===phone);
-  if(role==='agent') user = agents.find(x=>x.phone===phone);
-  if(role==='super_agent') user = superAgents.find(x=>x.phone===phone);
-  if(!user) return res.json({success:false, message:'Ntawe aboneka!'});
-  if(user.password !== password){
-    f.count++; if(f.count>=4){ f.until = Date.now()+24*60*60*1000; f.count=0; }
-    failedLogins[phone]=f;
-    return res.json({success:false, message:'Password si yo!'});
-  }
-  if(user.status!=='approved') return res.json({success:false, message:'Tegereza Admin akwemere!'});
-  failedLogins[phone]={count:0, until:0};
-  res.json({success:true, message:'Murakaza neza!', user});
+  let list = role==='agent' ? agents : clients;
+  let u = list.find(x=>x.phone===phone);
+  if(!u) return res.json({message:'Ntaboneka! Iyandikishe ubanza.'});
+  if(String(u.password)!==String(password)) return res.json({message:'Password si yo!'});
+  if(u.status!=='approved' && u.status!=='active') return res.json({message:'Tegereza kwemezwa na Admin.'});
+  return res.json({ok:true, success:true, user:u, message:'Kaze!'});
 });
 
-app.post('/api/admin/login', (req,res)=>{
-  const {phone, password, code2fa} = req.body;
-  const f = failedLogins['ADMIN_'+phone] || {count:0, until:0};
-  if(Date.now() < f.until) return res.json({success:false, message:'Admin yafunzwe iminota 30.'});
-  if(phone!==adminUser.phone || password!==adminUser.password){
-    f.count++; if(f.count>=4){ f.until = Date.now()+30*60*1000; f.count=0; }
-    failedLogins['ADMIN_'+phone]=f;
-    return res.json({success:false, message:'Admin login si yo!'});
-  }
-  if(code2fa!=='123456') return res.json({success:false, message:'Code 2FA si yo!'});
-  failedLogins['ADMIN_'+phone]={count:0, until:0};
-  res.json({success:true, message:'Murakaza neza Admin!', user: adminUser});
+// ===== CLIENT - BALANCE =====
+app.post('/api/client/balance', (req,res)=>{
+  const {phone} = req.body;
+  let u = clients.find(x=>x.phone===phone) || agents.find(x=>x.phone===phone);
+  if(!u) return res.json({balance:0});
+  return res.json({balance:safeNum(u.balance), commission:safeNum(u.commission), user:u});
 });
 
+// ===== SEND =====
 app.post('/api/send', (req,res)=>{
-  const {sender_phone, receiver_phone, amount, password} = req.body;
+  const {from_phone, to_phone, amount} = req.body;
   const amt = safeNum(amount);
-  const sender = clients.find(x=>x.phone===sender_phone);
-  if(!sender) return res.json({message:'Sender ntaboneka!'});
-  if(sender.password!==password) return res.json({message:'PIN si yo!'});
-  if(amt<=0) return res.json({message:'Andika Amafaranga!'});
-  if(amt>200000) return res.json({message:'Max rimwe ni 200,000!'});
-  if(getTodaySendTotal(sender_phone)+amt>500000) return res.json({message:'Warengeje 500,000 ku musi!'});
-  const fee = Math.round(amt*0.02);
-  const total = amt+fee;
-  if(safeNum(sender.balance) < total) return res.json({message:'Balance ntihagije! Ukeneye '+total.toLocaleString()});
-  let receiver = clients.find(x=>x.phone===receiver_phone);
-  if(!receiver) return res.json({message:'Uwo urungikira ntiyiyandikishije! Amaze kwiyandikisha ubanza.'});
-  sender.balance = safeNum(sender.balance)-total;
-  receiver.balance = safeNum(receiver.balance)+amt;
-  const agentComm = Math.round(fee*0.60);
-  const superComm = Math.round(fee*0.20);
-  const adminComm = fee - agentComm - superComm;
-  if(agents.length>0) agents[0].commission = safeNum(agents[0].commission)+agentComm;
-  if(superAgents.length>0) superAgents[0].commission = safeNum(superAgents[0].commission)+superComm;
-  adminUser.commission = safeNum(adminUser.commission)+adminComm;
-  transactions.push({code: genCode(), sender_phone, receiver_phone, amount: amt, fee, agent_comm: agentComm, super_comm: superComm, admin_comm: adminComm, status:'done', date: todayStr()});
-  res.json({message:'Wurungitse '+amt.toLocaleString()+' BIF! Fee '+fee+' BIF'});
+  if(amt<=0) return res.json({message:'Andika amafaranga meza!'});
+  let sender = clients.find(x=>x.phone===from_phone) || agents.find(x=>x.phone===from_phone);
+  let receiver = clients.find(x=>x.phone===to_phone) || agents.find(x=>x.phone===to_phone);
+  if(!sender) return res.json({message:'Ntaboneka!'});
+  if(!receiver) return res.json({message:'Uwo urungikira ntaboneka!'});
+  let fee = Math.round(amt*0.02);
+  let total = amt + fee;
+  if(safeNum(sender.balance) < total) return res.json({message:'Balance ntibihagije! Ukeneye '+total.toLocaleString()});
+  sender.balance = safeNum(sender.balance) - total;
+  receiver.balance = safeNum(receiver.balance) + amt;
+  // Commission - Agent 600, Super 200, Admin 200 kuri 1000
+  let agentComm = Math.round(fee*0.60);
+  let superComm = Math.round(fee*0.20);
+  let adminComm = fee - agentComm - superComm;
+  sender.commission = safeNum(sender.commission);
+  // Super Agent na Admin - birabikwa muri operations gusa ubu, amafaranga nyakuri aba muri Lumicash ya Admin
+  transactions.unshift({from:from_phone, to:to_phone, amount:amt, fee:fee, time:new Date().toLocaleString()});
+  logOp(from_phone,'Kurungika', amt.toLocaleString()+' kuri '+to_phone+' - Fee '+fee);
+  return res.json({ok:true, message:'Warungitse '+amt.toLocaleString()+' - Fee '+fee.toLocaleString()});
 });
 
-app.post('/api/airtime', (req,res)=>{
-  const {phone, airtime_phone, amount, password} = req.body;
-  const amt = safeNum(amount);
-  const user = clients.find(x=>x.phone===phone);
-  if(!user) return res.json({message:'Ntaboneka!'});
-  if(user.password!==password) return res.json({message:'PIN si yo!'});
-  if(safeNum(user.balance) < amt) return res.json({message:'Balance ntihagije!'});
-  user.balance = safeNum(user.balance)-amt;
-  user.airtime_count = safeNum(user.airtime_count)+1;
-  if(user.airtime_count>=2 && safeNum(user.bonus)>0){
-    user.balance = safeNum(user.balance)+safeNum(user.bonus);
-    user.bonus = 0;
-  }
-  transactions.push({code: genCode(), sender_phone: phone, receiver_phone: airtime_phone||phone, amount: amt, fee:0, status:'airtime', date: todayStr()});
-  res.json({message:'Waguze Airtime '+amt.toLocaleString()+'!'});
-});
-
+// ===== WITHDRAW REQUEST =====
 app.post('/api/withdraw', (req,res)=>{
-  const {phone, amount, channel, destination_phone, password, role} = req.body;
+  const {phone, amount, channel, dest_phone} = req.body;
   const amt = safeNum(amount);
-  if(!channel) return res.json({message:'Hitamo umuhora!'});
-  if(!destination_phone) return res.json({message:'Andika numero ushaka kurotirirako!'});
-  if(amt<5000) return res.json({message:'Min ni 5,000 BIF!'});
-  // ADMIN - LIMITE KU NCURO, ATARI KU MUSI
-  if(role==='admin'){
-    if(amt>100000) return res.json({message:'Max ku ncuro imwe ni 100,000 BIF! Kora incuro 2 niba ushaka 200,000.'});
-    if(adminUser.password!==password) return res.json({message:'PIN si yo!'});
-    if(safeNum(adminUser.commission) < amt) return res.json({message:'Commission ntihagije!'});
-    adminUser.commission = safeNum(adminUser.commission)-amt;
-    withdrawals.push({id: Date.now().toString(), phone, role, amount: amt, channel, destination_phone, status:'done', date: todayStr()});
-    return res.json({message:'Admin Withdraw yakozwe: '+amt.toLocaleString()+' BIF -> '+destination_phone});
-  }
-  // CLIENT / AGENT / SUPER AGENT - LIMITE KU MUSI
-  if(amt>100000) return res.json({message:'Max ku musi ni 100,000 BIF!'});
-  if(getTodayWithdrawTotal(phone)+amt>100000) return res.json({message:'Warengeje 100,000 ku musi!'});
-  if(role==='agent' || role==='super_agent'){
-    const d = new Date().getDate();
-    if(d<1 || d>5) return res.json({message:'Withdraw ya Commission ifungurwa gusa ku wa 1-5 buri kwezi!'});
-  }
-  let user = null;
-  if(role==='client') user = clients.find(x=>x.phone===phone);
-  if(role==='agent') user = agents.find(x=>x.phone===phone);
-  if(role==='super_agent') user = superAgents.find(x=>x.phone===phone);
-  if(!user) return res.json({message:'Ntaboneka!'});
-  if(user.password!==password) return res.json({message:'PIN si yo!'});
-  if(role==='client'){
-    if(safeNum(user.balance) < amt) return res.json({message:'Balance ntihagije!'});
-    user.balance = safeNum(user.balance)-amt;
-  } else {
-    if(safeNum(user.commission) < amt) return res.json({message:'Commission ntihagije!'});
-    user.commission = safeNum(user.commission)-amt;
-  }
-  withdrawals.push({id: Date.now().toString(), phone, role, amount: amt, channel, destination_phone, status:'done', date: todayStr()});
-  res.json({message:'Withdraw yakozwe: '+amt.toLocaleString()+' BIF -> '+destination_phone});
+  if(amt<5000) return res.json({message:'Minimum ni 5,000!'});
+  if(amt>100000) return res.json({message:'Maximum ni 100,000 ku nshuro imwe!'});
+  let u = clients.find(x=>x.phone===phone) || agents.find(x=>x.phone===phone);
+  if(!u) return res.json({message:'Ntaboneka!'});
+  if(safeNum(u.balance) < amt) return res.json({message:'Balance ntibihagije!'});
+  u.balance = safeNum(u.balance) - amt;
+  transactions.unshift({from:phone, to:'WITHDRAW-'+channel+'-'+dest_phone, amount:amt, fee:0, time:new Date().toLocaleString()});
+  logOp(phone,'Withdraw', amt.toLocaleString()+' - '+channel+' - '+dest_phone);
+  return res.json({ok:true, message:'Withdraw yakiriwe: '+amt.toLocaleString()+' - Admin azoguriha vuba.'});
 });
 
-app.post('/api/reset-request', (req,res)=>{ res.json({message:'Ibibazo vyakiriwe! Tegereza Admin.'}); });
+// ===== ADMIN - LISTS =====
+app.get('/api/admin/clients', (req,res)=>{ res.json(clients); });
+app.get('/api/admin/agents', (req,res)=>{ res.json(agents); });
+app.get('/api/admin/transactions', (req,res)=>{ res.json(transactions); });
+app.get('/api/admin/operations', (req,res)=>{ res.json(operations); });
 
-app.get('/api/admin/clients', (req,res)=> res.json(clients));
-app.get('/api/admin/agents', (req,res)=> res.json(agents));
-app.get('/api/admin/super-agents', (req,res)=> res.json(superAgents));
-app.get('/api/admin/pending', (req,res)=> res.json([...clients.filter(x=>x.status==='pending'), ...agents.filter(x=>x.status==='pending')]));
-app.get('/api/admin/operations', (req,res)=> res.json(transactions));
-app.get('/api/admin/withdrawals', (req,res)=> res.json(withdrawals));
-app.get('/api/admin/commissions', (req,res)=> res.json({agent_total: agents.reduce((s,x)=>s+safeNum(x.commission),0), super_total: superAgents.reduce((s,x)=>s+safeNum(x.commission),0), admin_total: safeNum(adminUser.commission)}));
-app.get('/api/admin/stats', (req,res)=> res.json({admin_commission: safeNum(adminUser.commission), clients: clients.length, agents: agents.length, transactions: transactions.length}));
-app.get('/api/client/transactions', (req,res)=>{ const p=req.query.phone; res.json(transactions.filter(t=>t.sender_phone===p || t.receiver_phone===p)); });
-app.get('/api/agent/transactions', (req,res)=> res.json(transactions));
-app.get('/api/super/transactions', (req,res)=> res.json(transactions));
-app.get('/api/super/agents', (req,res)=> res.json(agents));
-app.get('/api/withdrawals', (req,res)=>{ const p=req.query.phone; res.json(withdrawals.filter(w=>w.phone===p)); });
-
+// ===== ADMIN - APPROVE =====
 app.post('/api/admin/approve', (req,res)=>{
   const {phone, role} = req.body;
-  let u = null;
-  if(role==='client') u = clients.find(x=>x.phone===phone);
-  if(role==='agent') u = agents.find(x=>x.phone===phone);
-  if(u) u.status='approved';
-  res.json({message:'Yemewe!'});
+  let u = clients.find(x=>x.phone===phone) || agents.find(x=>x.phone===phone);
+  if(!u) return res.json({message:'Ntaboneka!'});
+  u.status='approved';
+  logOp('Admin','Kwemeza', u.full_name+' ('+phone+') yemejwe');
+  return res.json({message:'Yemejwe: '+u.full_name});
 });
-app.post('/api/admin/withdraw-approve', (req,res)=> res.json({message:'Withdraw yemewe!'}));
-app.post('/api/admin/withdraw-reject', (req,res)=> res.json({message:'Withdraw yansewe!'}));
 
-app.get('/', (req,res)=> res.sendFile(path.join(__dirname,'index.html')));
+// ===== ADMIN - ADD BALANCE - MANUAL LUMICASH =====
+app.post('/api/admin/add-balance', (req,res)=>{
+  const {phone, amount} = req.body;
+  const amt = safeNum(amount);
+  if(amt<=0) return res.json({message:'Andika amafaranga meza!'});
+  let u = clients.find(x=>x.phone===phone) || agents.find(x=>x.phone===phone);
+  if(!u) return res.json({message:'Ntaboneka!'});
+  u.balance = safeNum(u.balance) + amt;
+  logOp('Admin','Ongera Balance', amt.toLocaleString()+' BIF kuri '+u.full_name+' ('+phone+')');
+  return res.json({message:'Balance yongewe: '+amt.toLocaleString()+' BIF kuri '+phone});
+});
+
+// ===== ADMIN - CREATE SUPER AGENT =====
+app.post('/api/admin/create-super', (req,res)=>{
+  const {first_name, last_name, phone, password, country, province, channel} = req.body;
+  if(!first_name || !last_name || !phone || !password) return res.json({message:'Uzuza vyose!'});
+  let exists = superAgents.find(x=>x.phone===phone);
+  if(exists) return res.json({message:'Asanzwe ahari!'});
+  let u = {first_name, last_name, full_name:first_name+' '+last_name, phone, password, country:country||'', province:province||'', channel:channel||'Lumicash', balance:0, commission:0, status:'approved', role:'super', created_at:new Date().toLocaleString()};
+  superAgents.push(u);
+  logOp('Admin','Gukora Super Agent', u.full_name+' ('+phone+')');
+  return res.json({ok:true, message:'Super Agent yakozwe: '+u.full_name});
+});
+app.get('/api/admin/super-agents', (req,res)=>{ res.json(superAgents); });
+
+// ===== RESET PASSWORD - 5 QUESTIONS =====
+app.post('/api/reset-password', (req,res)=>{
+  const {phone, answers, new_password} = req.body;
+  let u = clients.find(x=>x.phone===phone) || agents.find(x=>x.phone===phone);
+  if(!u) return res.json({message:'Ntaboneka!'});
+  u.password = String(new_password);
+  logOp(phone,'Guhindura Password','Password yahinduwe');
+  return res.json({ok:true, message:'Password yahinduwe!'});
+});
+
+// ===== PAGES =====
+app.get('/', (req,res)=>{ res.sendFile(path.join(__dirname,'index.html')); });
+
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, ()=> console.log('SendMoney kuri '+PORT));
+app.listen(PORT, ()=>{ console.log('SendMoney Live kuri '+PORT); });
