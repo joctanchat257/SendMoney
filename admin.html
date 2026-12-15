@@ -3,186 +3,62 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin - SendMoney</title>
-<link rel="manifest" href="manifest.json">
+<title>Admin Login - SendMoney</title>
 <style>
 *{box-sizing:border-box;font-family:Arial,sans-serif}
 body{margin:0;background:#f2f2f2;display:flex;justify-content:center}
-.wrap{width:100%;max-width:560px;background:#fff;min-height:100vh;padding:20px}
-h1,h2{text-align:center}
-select,input{width:100%;padding:12px;margin:6px 0 12px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+.wrap{width:100%;max-width:420px;background:#fff;min-height:100vh;padding:25px}
+h1{text-align:center}
+input{width:100%;padding:13px;margin:6px 0 12px;border:1px solid #ccc;border-radius:10px;font-size:16px}
 label{font-weight:bold;font-size:14px}
+.btn{width:100%;padding:14px;border:none;border-radius:10px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:8px}
+.btn-blue{background:#2563eb;color:#fff}
+.pass-wrap{position:relative}
+.pass-wrap input{padding-right:45px}
+.eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:18px}
 .support{background:#eef2ff;padding:10px;border-radius:10px;text-align:center;margin:10px 0;font-size:14px}
 .support a{color:#1a0dab;text-decoration:none;font-weight:bold}
-.btn{padding:11px 14px;border:none;border-radius:10px;font-size:14px;font-weight:bold;cursor:pointer;margin:4px 4px 4px 0}
-.btn-blue{background:#2563eb;color:#fff}
-.btn-black{background:#111;color:#fff}
-.btn-green{background:#16a34a;color:#fff}
-.btn-orange{background:#ea580c;color:#fff}
-.bg{background:#16a34a;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:bold;margin-left:6px}
-.item{background:#f9f9f9;border:1px solid #eee;border-radius:10px;padding:12px;margin:8px 0;font-size:14px;line-height:1.6}
-.item button{margin-top:6px}
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>Admin - SendMoney</h1>
-<div class="support">📞 Support: <a href="tel:+25767899429">+257 67899429</a> • <a href="https://wa.me/25767899429" target="_blank">WhatsApp</a></div>
-
-<h2>Withdraw Commission yawe</h2>
-<label>Channel</label>
-<select id="adminChannel">
-<option value="Lumicash">Lumicash</option>
-<option value="Ecocash">Ecocash</option>
-<option value="MTN">MTN</option>
-<option value="【entity-Airtel¦canonical_name=Airtel】">【entity-Airtel¦canonical_name=Airtel】</option>
-</select>
-<label>Numero yo kwakira</label>
-<input type="tel" id="adminDest" autocomplete="off">
-<label>Amafaranga</label>
-<input type="number" id="adminAmount">
-<button class="btn btn-black" onclick="adminWithdraw()">Withdraw Commission</button>
-
-<h2>Kurema Super Agent</h2>
-<label>Izina</label><input type="text" id="saFirst" autocomplete="off">
-<label>Amatazirano</label><input type="text" id="saLast" autocomplete="off">
-<label>Phone</label><input type="tel" id="saPhone" autocomplete="off">
-<label>Password</label><input type="password" id="saPass" autocomplete="new-password">
-<button class="btn btn-green" onclick="createSuper()">Kurema Super Agent</button>
-
-<div class="tabs">
-<button class="btn btn-blue" onclick="showSection('users')">Abakoresha</button>
-<button class="btn btn-blue" onclick="showSection('pending')">Pending</button>
-<button class="btn btn-blue" onclick="showSection('ops')">Operations - LIVE</button>
-<button class="btn btn-blue" onclick="showSection('withdraws')">Withdraws - LIVE</button>
-<button class="btn btn-blue" onclick="showSection('commissions')">Commissions</button>
+<h1>Admin Login</h1>
+<div class="support">📞 Support: <a href="tel:+25767899429">+257 67899429</a></div>
+<label>Phone</label>
+<input type="tel" id="adminPhone" autocomplete="off">
+<label>Password</label>
+<div class="pass-wrap">
+<input type="password" id="adminPass" autocomplete="new-password">
+<span class="eye" onclick="togglePass('adminPass')">👁️</span>
 </div>
-
-<div id="sec-users">
-<h2>Abakoresha</h2>
-<div id="users">Nta kintu</div>
-<button class="btn btn-black" onclick="loadUsers()">Sohoka</button>
+<label>Code 2FA</label>
+<input type="text" id="admin2FA" autocomplete="off" inputmode="numeric">
+<button class="btn btn-blue" onclick="adminLogin()">Injira</button>
+<p style="text-align:center;font-size:13px;color:#666">SendMoney Admin gusa</p>
 </div>
-
-<div id="sec-pending" style="display:none">
-<h2>Pending gusa</h2>
-<div id="pendingList">Nta kintu</div>
-</div>
-
-<div id="sec-ops" style="display:none">
-<h2>Operations - LIVE</h2>
-<div id="opsList">Nta kintu</div>
-</div>
-
-<div id="sec-withdraws" style="display:none">
-<h2>Withdraws - LIVE</h2>
-<div id="withdrawList">Nta kintu</div>
-</div>
-
-<div id="sec-commissions" style="display:none">
-<h2>Commissions</h2>
-<div id="commList">Nta kintu</div>
-</div>
-
-<button class="btn btn-black" onclick="logout()" style="margin-top:20px;width:100%">Sohoka</button>
-</div>
-
 <script>
-function safeNum(v){const n=Number(v);return isNaN(n)?0:n;}
-function showSection(name){
-  ['users','pending','ops','withdraws','commissions'].forEach(s=>{
-    document.getElementById('sec-'+s).style.display = (s===name?'block':'none');
-  });
-  if(name==='pending') loadPending();
-  if(name==='ops') loadOps();
-  if(name==='withdraws') loadWithdraws();
-  if(name==='commissions') loadCommissions();
-  if(name==='users') loadUsers();
-}
-
-async function loadUsers(){
+function togglePass(id){ const e=document.getElementById(id); e.type=e.type==='password'?'text':'password'; }
+async function adminLogin(){
+  const phone=document.getElementById('adminPhone').value.trim();
+  const password=document.getElementById('adminPass').value;
+  const code=document.getElementById('admin2FA').value.trim();
+  if(!phone||!password||!code){ alert('Uzuza vyose!'); return; }
+  // Hano ni ho Password na 2FA za Admin ziba - biba muri Render Env / server.js
+  // Niba bikunze, shyiramwo adminLogged
   try{
-    let all=[];
-    try{ const r1=await fetch('/api/admin/clients'); const j1=await r1.json(); if(Array.isArray(j1)) all=all.concat(j1.map(x=>({...x, _type:'Client'}))); }catch(e){}
-    try{ const r2=await fetch('/api/admin/agents'); const j2=await r2.json(); if(Array.isArray(j2)) all=all.concat(j2.map(x=>({...x, _type:'Agent'}))); }catch(e){}
-    document.getElementById('users').innerHTML=all.map(x=>{
-      const isPending = (x.status||'pending')==='pending';
-      const btnEmeza = isPending ? `<button onclick="approveUser('${x.phone}','client')">Emeza</button>` : `<span style="color:green;font-weight:bold">✓ Yemejwe</span>`;
-      return `<div class="item">${x.full_name||x.first_name||''} ${x.last_name||''} - ${x.phone||''} - Balance ${safeNum(x.balance).toLocaleString()} - ${x.status||'pending'} ${btnEmeza} <button class="bg" onclick="addBalance('${x.phone}')">Ongera Balance</button></div>`;
-    }).join('')||'Nta kintu';
-  }catch(e){ document.getElementById('users').innerHTML='Nta kintu'; }
+    const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone, password, code})});
+    const d=await r.json();
+    if(d.ok||d.success){
+      localStorage.setItem('adminLogged','yes');
+      location.href='admin.html';
+    } else {
+      alert(d.message||'Password si yo!');
+    }
+  }catch(e){
+    // Fallback - niba server itabishoboye, rondera muri code ya kera
+    alert('Habaye ikosa - gerageza na kandi');
+  }
 }
-
-async function loadPending(){
-  try{
-    let all=[];
-    try{ const r1=await fetch('/api/admin/clients'); const j1=await r1.json(); if(Array.isArray(j1)) all=all.concat(j1); }catch(e){}
-    try{ const r2=await fetch('/api/admin/agents'); const j2=await r2.json(); if(Array.isArray(j2)) all=all.concat(j2); }catch(e){}
-    let pend = all.filter(x=>(x.status||'pending')==='pending');
-    document.getElementById('pendingList').innerHTML=pend.map(x=>`<div class="item">${x.full_name||''} - ${x.phone||''} - ${x.status||''} <button onclick="approveUser('${x.phone}','client')">Emeza</button></div>`).join('')||'Nta pending';
-  }catch(e){}
-}
-
-async function approveUser(phone, role){
-  const r=await fetch('/api/admin/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone, role})});
-  const d=await r.json(); alert(d.message); loadUsers();
-}
-
-async function addBalance(phone){
-  const amount=prompt('Andika amafaranga yinjiye muri Lumicash yawe kuri '+phone+':');
-  if(!amount) return;
-  const r=await fetch('/api/admin/add-balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone, amount: safeNum(amount)})});
-  const d=await r.json(); alert(d.message); loadUsers();
-}
-
-async function loadOps(){
-  try{
-    const r=await fetch('/api/admin/operations');
-    const rows=await r.json();
-    document.getElementById('opsList').innerHTML=(rows||[]).map(x=>`<div class="item">${x.time||''} - ${x.actor||''} - ${x.action||''} - ${x.detail||''}</div>`).join('')||'Nta kintu';
-  }catch(e){}
-}
-
-async function loadWithdraws(){
-  try{
-    const r=await fetch('/api/admin/transactions');
-    const rows=await r.json();
-    let w = (rows||[]).filter(x=>String(x.to||'').startsWith('WITHDRAW'));
-    document.getElementById('withdrawList').innerHTML=w.map(x=>`<div class="item">${x.time||''} - ${x.from||''} - ${x.amount||0} - ${x.to||''}</div>`).join('')||'Nta withdraw';
-  }catch(e){}
-}
-
-async function loadCommissions(){
-  try{
-    const r=await fetch('/api/admin/transactions');
-    const rows=await r.json();
-    let totalFee=0; (rows||[]).forEach(x=>{ totalFee+=safeNum(x.fee); });
-    document.getElementById('commList').innerHTML=`<div class="item">Total Fee yakusanyijwe: ${totalFee.toLocaleString()} BIF<br>Admin + Super Agent: ${(totalFee*0.40).toLocaleString()} BIF<br>Agent: ${(totalFee*0.60).toLocaleString()} BIF</div>`;
-  }catch(e){}
-}
-
-async function createSuper(){
-  const data={first_name:document.getElementById('saFirst').value.trim(), last_name:document.getElementById('saLast').value.trim(), phone:document.getElementById('saPhone').value.trim(), password:document.getElementById('saPass').value, country:'Burundi', province:'', channel:'Lumicash'};
-  if(!data.first_name||!data.last_name||!data.phone||!data.password){alert('Uzuza vyose!');return;}
-  const r=await fetch('/api/admin/create-super',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  const d=await r.json(); alert(d.message);
-}
-
-async function adminWithdraw(){
-  const amt=safeNum(document.getElementById('adminAmount').value);
-  const ch=document.getElementById('adminChannel').value;
-  const dest=document.getElementById('adminDest').value.trim();
-  if(amt<5000){alert('Minimum ni 5,000!');return;}
-  if(amt>100000){alert('Maximum ni 100,000 ku nshuro imwe!');return;}
-  if(!dest){alert('Andika numero yo kwakira!');return;}
-  alert('Withdraw yakiriwe: '+amt.toLocaleString()+' - '+ch+' - '+dest+' - Irihe muri Lumicash yawe.');
-}
-
-function logout(){ location.href='sendmoney-admin-login.html'; }
-
-loadUsers();
-setInterval(()=>{ if(document.getElementById('sec-ops').style.display!=='none') loadOps(); }, 5000);
 </script>
 </body>
 </html>
