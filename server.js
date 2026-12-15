@@ -19,7 +19,6 @@ function logOp(actor, action, detail){
   if(operations.length>200) operations.pop();
 }
 
-// ADMIN LOGIN - iri HANO, nyuma ya app, si hejuru
 app.post('/api/admin/login', (req,res)=>{
   const {phone, password, code} = req.body;
   const adminPhone = process.env.ADMIN_PHONE || '';
@@ -137,4 +136,32 @@ app.post('/api/admin/add-balance', (req,res)=>{
   let u = clients.find(x=>x.phone===phone) || agents.find(x=>x.phone===phone);
   if(!u) return res.json({message:'Ntaboneka!'});
   u.balance = safeNum(u.balance) + amt;
-  logOp('Admin','Ongera Balance', amt.toLocaleString()+' BIF kuri '+u.full_name+' ('+phone+')
+  logOp('Admin','Ongera Balance', amt.toLocaleString()+' BIF kuri '+u.full_name+' ('+phone+')');
+  return res.json({message:'Balance yongewe: '+amt.toLocaleString()+' BIF kuri '+phone});
+});
+
+app.post('/api/admin/create-super', (req,res)=>{
+  const {first_name, last_name, phone, password, country, province, channel} = req.body;
+  if(!first_name || !last_name || !phone || !password) return res.json({message:'Uzuza vyose!'});
+  let exists = superAgents.find(x=>x.phone===phone);
+  if(exists) return res.json({message:'Asanzwe ahari!'});
+  let u = {first_name, last_name, full_name:first_name+' '+last_name, phone, password, country:country||'', province:province||'', channel:channel||'Lumicash', balance:0, commission:0, status:'approved', role:'super', created_at:new Date().toLocaleString()};
+  superAgents.push(u);
+  logOp('Admin','Gukora Super Agent', u.full_name+' ('+phone+')');
+  return res.json({ok:true, message:'Super Agent yakozwe: '+u.full_name});
+});
+app.get('/api/admin/super-agents', (req,res)=>{ res.json(superAgents); });
+
+app.post('/api/reset-password', (req,res)=>{
+  const {phone, answers, new_password} = req.body;
+  let u = clients.find(x=>x.phone===phone) || agents.find(x=>x.phone===phone);
+  if(!u) return res.json({message:'Ntaboneka!'});
+  u.password = String(new_password);
+  logOp(phone,'Guhindura Password','Password yahinduwe');
+  return res.json({ok:true, message:'Password yahinduwe!'});
+});
+
+app.get('/', (req,res)=>{ res.sendFile(path.join(__dirname,'index.html')); });
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, ()=>{ console.log('SendMoney Live kuri '+PORT); });
