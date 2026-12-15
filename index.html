@@ -93,33 +93,14 @@ label{font-weight:bold;font-size:14px}
 </select>
 
 <label id="tProvince">Province / Intara</label>
-<select id="regProvince">
-<option value="Bujumbura">Bujumbura</option>
-<option value="Gitega">Gitega</option>
-<option value="Ngozi">Ngozi</option>
-<option value="Kayanza">Kayanza</option>
-<option value="Muyinga">Muyinga</option>
-<option value="Kirundo">Kirundo</option>
-<option value="Rutana">Rutana</option>
-<option value="Ruyigi">Ruyigi</option>
-<option value="Makamba">Makamba</option>
-<option value="Bururi">Bururi</option>
-<option value="Muramvya">Muramvya</option>
-<option value="Mwaro">Mwaro</option>
-<option value="Cankuzo">Cankuzo</option>
-<option value="Cibitoke">Cibitoke</option>
-<option value="Bubanza">Bubanza</option>
-<option value="Karusi">Karusi</option>
-<option value="Rumonge">Rumonge</option>
-<option value="Kigali">Kigali</option>
-</select>
+<input type="text" id="regProvince" autocomplete="off" required>
 
 <label id="tChannel">Channel</label>
 <select id="regChannel">
 <option value="Lumicash">Lumicash</option>
 <option value="Ecocash">Ecocash</option>
 <option value="MTN">MTN</option>
-<option value="【entity-Airtel¦canonical_name=Airtel】">【entity-Airtel¦canonical_name=Airtel】</option>
+<option value=" 【entity-Airtel¦canonical_name=Airtel】"> 【entity-Airtel¦canonical_name=Airtel】</option>
 </select>
 
 <label id="tInvite">Invite Code</label>
@@ -188,7 +169,7 @@ last_name:document.getElementById('regLast').value.trim(),
 phone:phone,
 password:document.getElementById('regPass').value,
 country:document.getElementById('regCountry').value,
-province:document.getElementById('regProvince').value,
+province:document.getElementById('regProvince').value.trim(),
 channel:document.getElementById('regChannel').value,
 invite_code:document.getElementById('regInvite').value.trim(),
 role:role
